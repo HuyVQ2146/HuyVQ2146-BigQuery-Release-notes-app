@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Hub</title>
+    <!-- Google Fonts: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2005/svg">
+                        <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#logo-grad-1)"/>
+                        <path d="M2 17L12 22L22 17" stroke="url(#logo-grad-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M2 12L12 17L22 12" stroke="url(#logo-grad-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <defs>
+                            <linearGradient id="logo-grad-1" x1="2" y1="2" x2="22" y2="12" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#4285F4"/>
+                                <stop offset="1" stop-color="#34A853"/>
+                            </linearGradient>
+                            <linearGradient id="logo-grad-2" x1="2" y1="12" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#EA4335"/>
+                                <stop offset="1" stop-color="#FBBC05"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <div class="logo-text">
+                    <h1>BigQuery</h1>
+                    <span>Release Hub</span>
+                </div>
+            </div>
+
+            <!-- Stats/Info panel inside header -->
+            <div class="header-stats">
+                <div class="stat-card">
+                    <span class="stat-label">Last Checked</span>
+                    <span class="stat-value" id="last-updated-time">-</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Total Updates</span>
+                    <span class="stat-value" id="total-updates-count">0</span>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                    <i data-lucide="refresh-cw" class="icon-spin-target"></i>
+                    <span>Refresh Feed</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-main">
+            <!-- Search, Tag Filter, and Sort Controls -->
+            <section class="controls-section">
+                <div class="search-box">
+                    <i data-lucide="search"></i>
+                    <input type="text" id="search-input" placeholder="Search release notes (e.g., Gemini, dataset, tables)...">
+                    <button id="clear-search" class="clear-btn" style="display: none;">
+                        <i data-lucide="x"></i>
+                    </button>
+                </div>
+
+                <div class="filters-row">
+                    <div class="filter-group">
+                        <span class="filter-label">Filter by Type:</span>
+                        <div class="filter-tags" id="type-filters">
+                            <button class="filter-tag active" data-type="all">All</button>
+                            <button class="filter-tag" data-type="feature"><span class="dot dot-feature"></span>Features</button>
+                            <button class="filter-tag" data-type="announcement"><span class="dot dot-announcement"></span>Announcements</button>
+                            <button class="filter-tag" data-type="issue"><span class="dot dot-issue"></span>Issues</button>
+                            <button class="filter-tag" data-type="deprecation"><span class="dot dot-deprecation"></span>Deprecations</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Loading State -->
+            <div id="loading-state" class="state-container">
+                <div class="loader">
+                    <div class="spinner-ring"></div>
+                    <div class="logo-spinner">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2005/svg">
+                            <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="#4285F4"/>
+                        </svg>
+                    </div>
+                </div>
+                <h3>Fetching BigQuery Feed...</h3>
+                <p>Retrieving the latest release notes from Google Cloud feed</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="error-state" class="state-container" style="display: none;">
+                <div class="error-icon">
+                    <i data-lucide="alert-triangle"></i>
+                </div>
+                <h3>Connection Error</h3>
+                <p id="error-message">Could not load release notes. Please try again.</p>
+                <button id="retry-btn" class="btn btn-secondary">
+                    <i data-lucide="rotate-ccw"></i>
+                    <span>Retry Connection</span>
+                </button>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="state-container" style="display: none;">
+                <div class="empty-icon">
+                    <i data-lucide="inbox"></i>
+                </div>
+                <h3>No Updates Found</h3>
+                <p>Try modifying your search query or filters.</p>
+                <button id="reset-filters-btn" class="btn btn-text">Clear all filters</button>
+            </div>
+
+            <!-- Release Notes List -->
+            <section id="release-notes-container" class="notes-container" style="display: none;">
+                <!-- Dynamically populated via JS -->
+            </section>
+        </main>
+    </div>
+
+    <!-- Tweet Composer Modal (Glassmorphic Slide-In) -->
+    <div id="tweet-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <div class="x-logo">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                        </svg>
+                    </div>
+                    <h2>Compose Tweet</h2>
+                </div>
+                <button id="close-modal-btn" class="close-btn" aria-label="Close modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <div class="preview-reference">
+                    <span class="ref-label">Selected Update Reference:</span>
+                    <div class="ref-meta">
+                        <span id="tweet-ref-date" class="ref-date">June 22, 2026</span>
+                        <span id="tweet-ref-type" class="ref-type-tag tag-feature">Feature</span>
+                    </div>
+                </div>
+
+                <div class="composer-container">
+                    <textarea id="tweet-textarea" rows="6" placeholder="What's happening?"></textarea>
+                    
+                    <div class="composer-footer">
+                        <div class="char-count-container">
+                            <svg class="progress-ring" width="24" height="24">
+                                <circle class="progress-ring__circle-bg" stroke="#eff3f4" stroke-width="2" fill="transparent" r="10" cx="12" cy="12"/>
+                                <circle class="progress-ring__circle" stroke="#1d9bf0" stroke-width="2.5" fill="transparent" r="10" cx="12" cy="12"/>
+                            </svg>
+                            <span id="char-counter">0 / 280</span>
+                        </div>
+                        <div class="helper-tags">
+                            <button class="tag-btn" data-tag="#BigQuery">#BigQuery</button>
+                            <button class="tag-btn" data-tag="#GoogleCloud">#GoogleCloud</button>
+                            <button class="tag-btn" data-tag="#DataOps">#DataOps</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="cancel-tweet-btn" class="btn btn-secondary">Cancel</button>
+                <button id="send-tweet-btn" class="btn btn-twitter">
+                    <i data-lucide="twitter"></i>
+                    <span>Share on X</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast">
+        <i data-lucide="info" id="toast-icon"></i>
+        <span id="toast-message">Notification message</span>
+    </div>
+
+    <!-- Custom JavaScript -->
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
